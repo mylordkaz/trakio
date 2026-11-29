@@ -41,7 +41,7 @@ export function persistProfileAvatar(sourceUri: string | null): string | null {
 
   directory.create({ idempotent: true, intermediates: true });
   const filename = `avatar-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extensionFromUri(sourceUri)}`;
-  new File(sourceUri).copy(new File(directory, filename));
+  new File(sourceUri).copySync(new File(directory, filename));
 
   return `${AVATAR_REFERENCE_PREFIX}${filename}`;
 }

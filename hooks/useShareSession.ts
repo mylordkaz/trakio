@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, type View, type ViewToken } from 'react-native';
+import { Alert, type ViewInstance, type ListViewToken } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
 import * as ImagePicker from 'expo-image-picker';
@@ -12,8 +12,8 @@ import { getTrackDisplayTitle } from '@/utils/track-localization';
 type StoryTemplate = 'dark' | 'transparent' | 'photo' | 'line';
 
 export function useShareSession(sessionDetail: SessionDetail | null) {
-  const storyCardRef = useRef<View>(null);
-  const xPostCardRef = useRef<View>(null);
+  const storyCardRef = useRef<ViewInstance>(null);
+  const xPostCardRef = useRef<ViewInstance>(null);
   const [isSharing, setIsSharing] = useState(false);
   const [isShareSheetVisible, setIsShareSheetVisible] = useState(false);
   const [isStoryPreviewVisible, setIsStoryPreviewVisible] = useState(false);
@@ -21,7 +21,7 @@ export function useShareSession(sessionDetail: SessionDetail | null) {
   const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>('dark');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
 
-  const onTemplateChange = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onTemplateChange = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
     if (first?.item) {
       setStoryTemplate(first.item as StoryTemplate);
@@ -176,7 +176,7 @@ export function useShareSession(sessionDetail: SessionDetail | null) {
         result: 'tmpfile',
       });
 
-      await MediaLibrary.saveToLibraryAsync(uri);
+      await MediaLibrary.Asset.create(uri);
       Alert.alert(i18n.t('sessions.share'), i18n.t('sessions.savedToGallery'));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -210,7 +210,7 @@ export function useShareSession(sessionDetail: SessionDetail | null) {
         result: 'tmpfile',
       });
 
-      await MediaLibrary.saveToLibraryAsync(uri);
+      await MediaLibrary.Asset.create(uri);
       Alert.alert(i18n.t('sessions.share'), i18n.t('sessions.savedToGallery'));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

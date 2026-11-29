@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useNavigation } from '@react-navigation/native';
+import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';

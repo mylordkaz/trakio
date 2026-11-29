@@ -3,8 +3,7 @@ import { Alert, View, Text, ScrollView, TextInput, Pressable, RefreshControl } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useT } from '@/hooks/useT';
 import StatusPill from '@/components/StatusPill';

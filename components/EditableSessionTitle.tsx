@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Text, TextInput, Pressable, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
@@ -11,7 +11,7 @@ type EditableSessionTitleProps = {
 export default function EditableSessionTitle({ title, onChangeTitle }: EditableSessionTitleProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(title);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 

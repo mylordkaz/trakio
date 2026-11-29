@@ -7,6 +7,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -131,7 +132,7 @@ export default function CircuitDetailScreen() {
   const [editingNoteText, setEditingNoteText] = useState("");
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const gradientColors = useHeaderGradient("sky");
   const { locale } = useMenu();
 

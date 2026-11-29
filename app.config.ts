@@ -37,6 +37,9 @@ loadEnvFile(".env");
 
 export default (): ExpoConfig => {
   const googleMapsApiKey = process.env.GOOGLE_MAPS_IOS_API_KEY;
+  const mapsPlugin: NonNullable<ExpoConfig['plugins']> = googleMapsApiKey
+    ? [['react-native-maps', { iosGoogleMapsApiKey: googleMapsApiKey }]]
+    : [];
   const grandfatheredIosBuilds = (
     process.env.EXPO_PUBLIC_GRANDFATHERED_IOS_BUILDS ?? ''
   )
@@ -84,15 +87,7 @@ export default (): ExpoConfig => {
 
   return {
     ...staticConfig,
-    ios: {
-      ...staticConfig.ios,
-      config: googleMapsApiKey
-        ? {
-            ...staticConfig.ios?.config,
-            googleMapsApiKey,
-          }
-        : staticConfig.ios?.config,
-    },
+    plugins: [...(staticConfig.plugins ?? []), ...mapsPlugin],
     extra: {
       ...staticConfig.extra,
       monetization: {

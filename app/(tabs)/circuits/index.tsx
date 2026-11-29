@@ -635,7 +635,7 @@ export default function CircuitsScreen() {
                 ) : null}
               </View>
             </View>
-          ) : null
+          ) : undefined
         }
       />
       <CircuitRequestModal

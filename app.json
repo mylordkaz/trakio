@@ -8,7 +8,6 @@
     "scheme": "trakio",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#18181b",
-    "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "com.trakio.mobile",
       "buildNumber": "62",
@@ -30,7 +29,6 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.trakio.mobile",
       "permissions": [
@@ -63,7 +61,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "15.1"
+            "deploymentTarget": "16.4"
           }
         }
       ],

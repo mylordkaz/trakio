@@ -8,7 +8,8 @@ import {
   ScrollView,
   Text,
   TextInput,
-  type TextInput as TextInputType,
+  type TextInputInstance,
+  type ScrollViewInstance,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,8 +88,8 @@ export default function ProfileScreen() {
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const countrySearchRef = useRef<TextInputType>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const countrySearchRef = useRef<TextInputInstance>(null);
 
   const scrollCountrySectionIntoView = useCallback(() => {
     requestAnimationFrame(() => {
