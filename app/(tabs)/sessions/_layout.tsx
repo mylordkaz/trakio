@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 // The anchor that navigation with withAnchor places beneath a session
 // opened from another tab, so Back lands on the Sessions list.
 export const unstable_settings = {
-  initialRouteName: 'index',
+  anchor: 'index',
 };
 
 export default function SessionsLayout() {

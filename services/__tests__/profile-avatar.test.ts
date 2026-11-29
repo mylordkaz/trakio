@@ -30,7 +30,7 @@ jest.mock('expo-file-system', () => {
       this.name = this.uri.split('/').at(-1) ?? '';
     }
 
-    copy(destination: MockFile) {
+    copySync(destination: MockFile) {
       mockCopiedFiles.push({ source: this.uri, destination: destination.uri });
     }
 

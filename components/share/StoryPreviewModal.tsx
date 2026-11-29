@@ -1,4 +1,4 @@
-import { Dimensions, FlatList, Modal, Pressable, View, Text, type ViewToken } from 'react-native';
+import { Dimensions, FlatList, Modal, Pressable, View, Text, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useT } from '@/hooks/useT';
@@ -32,7 +32,7 @@ type StoryPreviewModalProps = {
   onShare: () => void;
   onSaveToGallery: () => void;
   onPickPhoto: () => void;
-  onTemplateChange: (info: { viewableItems: ViewToken[] }) => void;
+  onTemplateChange: (info: { viewableItems: ListViewToken[] }) => void;
 };
 
 type StoryVariant = (typeof STORY_TEMPLATES)[number];

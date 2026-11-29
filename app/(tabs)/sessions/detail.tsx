@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Alert, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -180,7 +180,7 @@ export default function SessionDetailScreen() {
   const { colorScheme } = useColorScheme();
   const { locale } = useMenu();
   const isDark = colorScheme === 'dark';
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [sessionDetail, setSessionDetail] = useState<SessionDetail | null>(null);
   const [shareState, setShareState] = useState<TrackLeaderboardShareState | null>(null);
   const [isSharedNow, setIsSharedNow] = useState(false);

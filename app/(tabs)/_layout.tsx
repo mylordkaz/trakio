@@ -1,5 +1,4 @@
-import { Tabs } from 'expo-router';
-import { useIsFocused } from '@react-navigation/native';
+import { Tabs, useIsFocused } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useT } from '@/hooks/useT';
 import { useColorScheme } from '@/hooks/useColorScheme';
@@ -42,7 +41,7 @@ function TabsNavigator() {
             tabBarLabel: t('circuits.header', { locale }),
             tabBarActiveTintColor: '#0ea5e9',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="map-outline" size={size} color={color} />
+              <Ionicons name="map-outline" size={size} color={typeof color === 'string' ? color : undefined} />
             ),
           }}
         />
@@ -52,7 +51,7 @@ function TabsNavigator() {
             tabBarLabel: t('tabs.record', { locale }),
             tabBarActiveTintColor: '#10b981',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="radio-button-on" size={size} color={color} />
+              <Ionicons name="radio-button-on" size={size} color={typeof color === 'string' ? color : undefined} />
             ),
           }}
         />
@@ -62,7 +61,7 @@ function TabsNavigator() {
             tabBarLabel: t('sessions.header', { locale }),
             tabBarActiveTintColor: '#8b5cf6',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="timer-outline" size={size} color={color} />
+              <Ionicons name="timer-outline" size={size} color={typeof color === 'string' ? color : undefined} />
             ),
           }}
         />
