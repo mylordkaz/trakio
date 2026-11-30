@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -112,12 +112,13 @@ export default function CircuitDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [circuit, setCircuit] = useState<TrackDetail | null>(null);
   const [isSchematic, setIsSchematic] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingTrack, setIsLoading] = useState(true);
+  const isLoading = id ? isLoadingTrack : false;
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   // The key is stored, not the message: a translated string held in
   // state would not follow a language change, and making the effect
   // that sets it depend on the translator would re-run a data load.
-  const loadError = loadErrorKey ? t(loadErrorKey) : null;
+  const loadError = !id ? t("circuits.trackNotFound") : loadErrorKey ? t(loadErrorKey) : null;
   const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardErrorKey, setLeaderboardErrorKey] = useState<string | null>(null);
@@ -136,50 +137,33 @@ export default function CircuitDetailScreen() {
   const gradientColors = useHeaderGradient("sky");
   const { locale } = useMenu();
 
-  const loadCircuit = useCallback(async () => {
-    if (!id) {
-      setLoadErrorKey("circuits.trackNotFound");
-      setIsLoading(false);
-      return;
-    }
+  useEffect(() => {
+    if (!id) return;
 
-    try {
-      setIsLoading(true);
-      const nextCircuit = await getTrackById(db, id);
+    async function loadCircuit() {
+      try {
+        const nextCircuit = await getTrackById(db, id);
 
-      if (!nextCircuit) {
-        setLoadErrorKey("circuits.trackNotFound");
-        setCircuit(null);
-        return;
+        if (!nextCircuit) {
+          setLoadErrorKey("circuits.trackNotFound");
+          setCircuit(null);
+          return;
+        }
+
+        setCircuit(nextCircuit);
+        setLoadErrorKey(null);
+      } catch {
+        setLoadErrorKey("circuits.unableToLoadTrack");
+      } finally {
+        setIsLoading(false);
       }
-
-      setCircuit(nextCircuit);
-      setLoadErrorKey(null);
-    } catch {
-      setLoadErrorKey("circuits.unableToLoadTrack");
-    } finally {
-      setIsLoading(false);
     }
+
+    void loadCircuit();
   }, [db, id]);
 
   useEffect(() => {
-    let isMounted = true;
-
-    void loadCircuit().then(() => {
-      if (!isMounted) return;
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [loadCircuit]);
-
-  useEffect(() => {
-    if (!id) {
-      setLeaderboardEntries([]);
-      setLeaderboardErrorKey(null);
-      return;
-    }
+    if (!id) return;
 
     let isMounted = true;
 

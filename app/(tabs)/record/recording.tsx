@@ -101,9 +101,11 @@ export default function RecordingScreen() {
   const { locale } = useMenu();
   const { accessStatus } = useEntitlements();
   const quotaExemptRef = useRef(isSessionQuotaExempt(accessStatus));
-  quotaExemptRef.current = isSessionQuotaExempt(accessStatus);
   const selectedDeviceRef = useRef(selectedDevice);
-  selectedDeviceRef.current = selectedDevice;
+  useEffect(() => {
+    quotaExemptRef.current = isSessionQuotaExempt(accessStatus);
+    selectedDeviceRef.current = selectedDevice;
+  }, [accessStatus, selectedDevice]);
   const [activeSourceInfo, setActiveSourceInfo] = useState<ActiveSourceInfo | null>(null);
   const [track, setTrack] = useState<TrackDetail | null>(null);
   const displayTrack = track ? localizeTrack(track, locale) : null;
@@ -114,7 +116,10 @@ export default function RecordingScreen() {
   // that sets it depend on the translator would re-run a data load.
   const loadError = loadErrorKey ? t(loadErrorKey) : null;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [brakePercent, setBrakePercent] = useState(0);
+  const [samplePair, setSamplePair] = useState<{
+    previous: TelemetrySample | null;
+    current: TelemetrySample | null;
+  }>({ previous: null, current: null });
   const [runtimeSnapshot, setRuntimeSnapshot] = useState<ReturnType<ReturnType<typeof createSessionRuntime>['getSnapshot']> | null>(null);
   const runtimeRef = useRef<ReturnType<typeof createSessionRuntime> | null>(null);
   const lifecycleRef = useRef<ReturnType<typeof createConnectionLifecycle> | null>(null);
@@ -133,7 +138,6 @@ export default function RecordingScreen() {
   const lateralSv = useSharedValue(0);
   const longitudinalSv = useSharedValue(0);
   const hasStoppedRef = useRef(false);
-  const previousAcceptedSampleRef = useRef<TelemetrySample | null>(null);
   const lastRenderMsRef = useRef(0);
   const lastRenderedStatusRef = useRef<string | null>(null);
   const [isLandscape, setIsLandscape] = useState(false);
@@ -495,18 +499,11 @@ export default function RecordingScreen() {
     };
   }, [isLandscape, runtimeSnapshot?.sessionEndedAtMs, runtimeSnapshot?.sessionStartedAtMs]);
 
-  useEffect(() => {
-    const currentSample = runtimeSnapshot?.latestAcceptedSample ?? null;
-
-    if (!currentSample) {
-      previousAcceptedSampleRef.current = null;
-      setBrakePercent(0);
-      return;
-    }
-
-    setBrakePercent(getBrakePercent(previousAcceptedSampleRef.current, currentSample));
-    previousAcceptedSampleRef.current = currentSample;
-  }, [runtimeSnapshot?.latestAcceptedSample]);
+  const currentSample = runtimeSnapshot?.latestAcceptedSample ?? null;
+  if (currentSample !== samplePair.current) {
+    setSamplePair({ previous: currentSample ? samplePair.current : null, current: currentSample });
+  }
+  const brakePercent = getBrakePercent(samplePair.previous, samplePair.current);
 
   const sectorCount = track?.sectorCount ?? 0;
   const sectorStatuses = deriveSectorStatuses({
@@ -540,7 +537,7 @@ export default function RecordingScreen() {
     ? activeSourceInfo.sourceType === 'gps'
       ? null
       : activeSourceInfo.deviceName
-    : (selectedDeviceRef.current?.name ?? null);
+    : (selectedDevice?.name ?? null);
 
   const isActivelyRecording =
     runtimeSnapshot !== null &&

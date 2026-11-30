@@ -43,6 +43,7 @@ export default function SessionListScreen() {
   const [activeTrackFilterName, setActiveTrackFilterName] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sessions, setSessions] = useState<SessionListItem[]>([]);
+  const [loadedAtMs, setLoadedAtMs] = useState(() => Date.now());
   const [isLoading, setIsLoading] = useState(true);
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   // The key is stored, not the message: a translated string held in
@@ -61,6 +62,8 @@ export default function SessionListScreen() {
       return;
     }
 
+    // The params are a one-shot command from the circuit screen, not derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveTrackFilter(trackId);
     setActiveTrackFilterName(trackNameParam ?? null);
     router.replace('/(tabs)/sessions');
@@ -80,6 +83,7 @@ export default function SessionListScreen() {
           }
 
           setSessions(nextSessions);
+          setLoadedAtMs(Date.now());
           setLoadErrorKey(null);
         } catch {
           if (!isMounted) {
@@ -128,7 +132,7 @@ export default function SessionListScreen() {
       dateLabel.toLowerCase().includes(search.toLowerCase());
     const matchesFilter =
       activeFilter === 0 ||
-      (activeFilter === 1 && (Date.now() - new Date(session.startedAt).getTime()) <= 7 * 24 * 60 * 60 * 1000) ||
+      (activeFilter === 1 && (loadedAtMs - new Date(session.startedAt).getTime()) <= 7 * 24 * 60 * 60 * 1000) ||
       (activeFilter === 2 && session.displayStatus === 'Best');
 
     return matchesTrack && matchesSearch && matchesFilter;
@@ -178,6 +182,7 @@ export default function SessionListScreen() {
     try {
       const nextSessions = await listSessions(db);
       setSessions(nextSessions);
+      setLoadedAtMs(Date.now());
       setLoadErrorKey(null);
     } catch {
       setLoadErrorKey('sessions.unableToLoadSession');

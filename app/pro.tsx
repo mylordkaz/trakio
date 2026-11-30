@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,7 +24,7 @@ export default function ProScreen() {
   const gradientColors = useHeaderGradient('violet');
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const [selectedPlan, setSelectedPlan] = useState<PlanChoice>('annual');
+  const [selectedPlanChoice, setSelectedPlan] = useState<PlanChoice>('annual');
   const storeActionInFlightRef = useRef(false);
   const {
     accessStatus,
@@ -41,12 +41,7 @@ export default function ProScreen() {
     manageSubscription,
   } = useEntitlements();
   const hasResolvedPro = accessStatus === 'resolved_pro' || accessStatus === 'offline_grace';
-
-  useEffect(() => {
-    if (!annualProduct && lifetimeProduct) {
-      setSelectedPlan('lifetime');
-    }
-  }, [annualProduct, lifetimeProduct]);
+  const selectedPlan: PlanChoice = !annualProduct && lifetimeProduct ? 'lifetime' : selectedPlanChoice;
 
   async function handlePurchase() {
     if (storeActionInFlightRef.current) {

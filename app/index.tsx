@@ -26,16 +26,16 @@ export default function LandingScreen() {
     SplashScreen.hideAsync();
 
     const ease = Easing.out(Easing.ease);
-    logoOpacity.value = withDelay(100, withTiming(1, { duration: 600, easing: ease }));
-    contentScale.value = withDelay(100, withTiming(1, { duration: 800, easing: ease }));
-    textOpacity.value = withDelay(400, withTiming(1, { duration: 600, easing: ease }));
+    logoOpacity.set(withDelay(100, withTiming(1, { duration: 600, easing: ease })));
+    contentScale.set(withDelay(100, withTiming(1, { duration: 800, easing: ease })));
+    textOpacity.set(withDelay(400, withTiming(1, { duration: 600, easing: ease })));
 
     const timer = setTimeout(() => {
       router.replace('/(tabs)/record');
     }, LANDING_DURATION_MS);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [contentScale, logoOpacity, router, textOpacity]);
 
   const containerStyle = useAnimatedStyle(() => ({
     transform: [{ scale: contentScale.value }],

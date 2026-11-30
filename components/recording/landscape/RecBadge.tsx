@@ -20,7 +20,7 @@ export function RecPill({ label }: { label: string }) {
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
 
   useEffect(() => {
-    pulse.value = withRepeat(withTiming(0.5, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true);
+    pulse.set(withRepeat(withTiming(0.5, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true));
     return () => cancelAnimation(pulse);
   }, [pulse]);
 

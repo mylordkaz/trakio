@@ -114,10 +114,8 @@ export default function PreSessionScreen() {
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
 
   useEffect(() => {
-    pulseOpacity.value = withRepeat(
-      withTiming(0.3, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true
+    pulseOpacity.set(
+      withRepeat(withTiming(0.3, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
     );
   }, [pulseOpacity]);
 
@@ -189,6 +187,8 @@ export default function PreSessionScreen() {
 
     const match = circuits.find((c) => c.id === trackId);
     if (match) {
+      // The param is a one-shot command from the circuit screen, not derived state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedCircuit(match);
       setHasManualTrackSelection(true);
     }
@@ -599,15 +599,13 @@ export default function PreSessionScreen() {
 
   useEffect(() => {
     if (isSessionReady) {
-      badgeOpacity.value = 1;
-      badgeOpacity.value = withRepeat(
-        withTiming(0.5, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
-        -1,
-        true
+      badgeOpacity.set(1);
+      badgeOpacity.set(
+        withRepeat(withTiming(0.5, { duration: 1200, easing: Easing.inOut(Easing.ease) }), -1, true)
       );
     } else {
       cancelAnimation(badgeOpacity);
-      badgeOpacity.value = withTiming(0.5, { duration: 300 });
+      badgeOpacity.set(withTiming(0.5, { duration: 300 }));
     }
   }, [isSessionReady, badgeOpacity]);
 
