@@ -5,6 +5,9 @@ import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Eas
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
+import { useSideColumn } from '@/hooks/useSideColumn';
+import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Battery from 'expo-battery';
@@ -74,6 +77,7 @@ export default function PreSessionScreen() {
   const { trackId } = useLocalSearchParams<{ trackId?: string }>();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
   const [circuits, setCircuits] = useState<TrackListItem[]>([]);
   const [selectedCircuit, setSelectedCircuit] = useState<TrackListItem | null>(null);
   const [showCircuitPicker, setShowCircuitPicker] = useState(false);
@@ -612,7 +616,7 @@ export default function PreSessionScreen() {
   return (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
@@ -620,16 +624,18 @@ export default function PreSessionScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 16,
           }}
         >
           {/* Header */}
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center gap-3">
-              <Pressable onPress={openMenu} hitSlop={8}>
-                <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
-              </Pressable>
+              {!sideColumn && (
+                <Pressable onPress={openMenu} hitSlop={8}>
+                  <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
+                </Pressable>
+              )}
               <Text className="text-xs text-zinc-500 dark:text-zinc-400">{t('preSession.title')}</Text>
             </View>
             <Animated.View style={badgeStyle} className="flex-row items-center gap-2 rounded-full bg-emerald-500/15 dark:bg-emerald-500/30 px-3 py-1.5 border border-emerald-600/30 dark:border-emerald-400/40">
@@ -871,6 +877,13 @@ export default function PreSessionScreen() {
           router.push('/pro');
         }}
       />
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t('common.openMenu')}>
+            <Ionicons name="menu" size={22} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+          </SideColumnButton>
+        </SideColumn>
+      )}
     </View>
   );
 }

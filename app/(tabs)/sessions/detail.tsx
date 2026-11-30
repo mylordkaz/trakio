@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Alert, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
+import { useSideColumn } from '@/hooks/useSideColumn';
+import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
@@ -173,6 +176,7 @@ function getMapRegion(sessionDetail: SessionDetail | null) {
 export default function SessionDetailScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
   const router = useRouter();
   const db = useSQLiteContext();
   const { id, completed } = useLocalSearchParams<{ id: string; completed?: string }>();
@@ -520,7 +524,7 @@ export default function SessionDetailScreen() {
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -529,15 +533,17 @@ export default function SessionDetailScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 16,
           }}
         >
           <View className="flex-row items-center justify-between mb-4">
-            <Pressable onPress={() => router.back()}>
-              <Text className="text-sm font-medium text-violet-400">{t('common.back')}</Text>
-            </Pressable>
-            <Text className="text-xs text-zinc-500 dark:text-zinc-400">
+            {!sideColumn && (
+              <Pressable onPress={() => router.back()}>
+                <Text className="text-sm font-medium text-violet-400">{t('common.back')}</Text>
+              </Pressable>
+            )}
+            <Text className="ml-auto text-xs text-zinc-500 dark:text-zinc-400">
               {displayTrackTitle ?? t('common.track')}
             </Text>
           </View>
@@ -1097,6 +1103,13 @@ export default function SessionDetailScreen() {
           </View>
         ) : null}
       </ScrollView>
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={() => router.back()} accessibilityLabel={t('common.back')}>
+            <Ionicons name="chevron-back" size={22} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+          </SideColumnButton>
+        </SideColumn>
+      )}
 
       {completion && completionOutcome && sessionDetail && displayTrackTitle ? (
         <SessionCompleteDialog

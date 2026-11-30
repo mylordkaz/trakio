@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useT } from '@/hooks/useT';
 import { useEntitlements } from '@/contexts/EntitlementContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
@@ -106,12 +107,12 @@ export default function ProScreen() {
   return (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900">
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 20 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 20, ...sideInsets(insets) }}
       >
         <LinearGradient
           colors={gradientColors}
           locations={[0, 0.55, 1]}
-          style={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 24 }}
+          style={{ paddingTop: insets.top + 16, ...bleedSides(insets, 20), paddingBottom: 24 }}
         >
           <Pressable className="mb-5 h-9 w-9 items-center justify-center" onPress={() => router.back()}>
             <Ionicons name="chevron-back" size={24} color={isDark ? '#d4d4d8' : '#3f3f46'} />

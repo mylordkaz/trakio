@@ -8,6 +8,9 @@ import {
   Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { bleedSides, sideInsets } from "@/utils/safeAreaLayout";
+import { useSideColumn } from "@/hooks/useSideColumn";
+import { SideColumn, SideColumnButton } from "@/components/SideColumn";
 import { LinearGradient } from "expo-linear-gradient";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -51,6 +54,7 @@ function countryName(code: string, t: TranslateFn): string {
 export default function CircuitsScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
   const router = useRouter();
   const db = useSQLiteContext();
   const [mode, setMode] = useState<ListMode>("all");
@@ -371,20 +375,22 @@ export default function CircuitsScreen() {
       locations={[0, 0.5, 1]}
       style={{
         paddingTop: insets.top + 20,
-        paddingHorizontal: 20,
+        ...bleedSides(insets, 20),
         paddingBottom: 16,
         marginBottom: 16,
       }}
     >
       <View className="flex-row items-center justify-between mb-4">
         <View className="flex-row items-center gap-3">
-          <Pressable onPress={openMenu} hitSlop={8}>
-            <Ionicons
-              name="menu"
-              size={22}
-              color={isDark ? "#a1a1aa" : "#71717a"}
-            />
-          </Pressable>
+          {!sideColumn && (
+            <Pressable onPress={openMenu} hitSlop={8}>
+              <Ionicons
+                name="menu"
+                size={22}
+                color={isDark ? "#a1a1aa" : "#71717a"}
+              />
+            </Pressable>
+          )}
           <Text className="text-xs text-zinc-500 dark:text-zinc-400">
             {t("circuits.header")}
           </Text>
@@ -575,7 +581,7 @@ export default function CircuitsScreen() {
         data={visibleCircuits}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         ListHeaderComponent={listHeader}
         renderItem={({ item }) => (
           <View className="px-5 pb-3">
@@ -643,6 +649,17 @@ export default function CircuitsScreen() {
         initialCircuitName={requestCircuitName}
         onClose={() => setIsRequestOpen(false)}
       />
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t("common.openMenu")}>
+            <Ionicons
+              name="menu"
+              size={22}
+              color={isDark ? "#e4e4e7" : "#3f3f46"}
+            />
+          </SideColumnButton>
+        </SideColumn>
+      )}
     </View>
   );
 }

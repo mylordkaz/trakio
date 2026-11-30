@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View, Text, ScrollView, TextInput, Pressable, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
+import { useSideColumn } from '@/hooks/useSideColumn';
+import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
@@ -35,6 +38,7 @@ function formatSessionTime(value: string, locale: string) {
 export default function SessionListScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
   const router = useRouter();
   const { trackId, trackName: trackNameParam } = useLocalSearchParams<{ trackId?: string; trackName?: string }>();
   const db = useSQLiteContext();
@@ -201,7 +205,7 @@ export default function SessionListScreen() {
       }}
     >
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -213,22 +217,26 @@ export default function SessionListScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 16,
           }}
         >
           <View className="flex-row items-center justify-between mb-4">
             <View className="flex-row items-center gap-3">
-              <Pressable onPress={openMenu} hitSlop={8}>
-                <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
-              </Pressable>
+              {!sideColumn && (
+                <Pressable onPress={openMenu} hitSlop={8}>
+                  <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
+                </Pressable>
+              )}
               <Text className="text-xs text-zinc-500 dark:text-zinc-400">{t('sessions.header')}</Text>
             </View>
-            <Pressable onPress={() => setEditMode((prev) => !prev)}>
-              <Text className="text-base font-medium text-violet-400">
-                {editMode ? t('common.done') : t('common.edit')}
-              </Text>
-            </Pressable>
+            {!sideColumn && (
+              <Pressable onPress={() => setEditMode((prev) => !prev)}>
+                <Text className="text-base font-medium text-violet-400">
+                  {editMode ? t('common.done') : t('common.edit')}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <View className="mb-5">
@@ -378,6 +386,24 @@ export default function SessionListScreen() {
         </View>
         */}
       </ScrollView>
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t('common.openMenu')}>
+            <Ionicons name="menu" size={22} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+          </SideColumnButton>
+          <SideColumnButton
+            onPress={() => setEditMode((prev) => !prev)}
+            accessibilityLabel={editMode ? t('common.done') : t('common.edit')}
+            accessibilityState={{ selected: editMode }}
+          >
+            <Ionicons
+              name={editMode ? 'checkmark' : 'pencil'}
+              size={20}
+              color={editMode ? '#a78bfa' : isDark ? '#e4e4e7' : '#3f3f46'}
+            />
+          </SideColumnButton>
+        </SideColumn>
+      )}
     </Pressable>
   );
 }

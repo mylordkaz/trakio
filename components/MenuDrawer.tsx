@@ -167,7 +167,7 @@ export default function MenuDrawer() {
             top: 0,
             left: 0,
             bottom: 0,
-            width: DRAWER_WIDTH,
+            width: Math.min(DRAWER_WIDTH, SCREEN_WIDTH - insets.right),
             zIndex: 101,
           },
           drawerStyle,

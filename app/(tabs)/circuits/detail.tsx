@@ -10,6 +10,9 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { bleedSides, sideInsets } from "@/utils/safeAreaLayout";
+import { useSideColumn } from "@/hooks/useSideColumn";
+import { SideColumn, SideColumnButton } from "@/components/SideColumn";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
@@ -107,6 +110,7 @@ function getPathRegion(path: Coordinate[] | null) {
 export default function CircuitDetailScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
   const router = useRouter();
   const db = useSQLiteContext();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -306,6 +310,15 @@ export default function CircuitDetailScreen() {
     });
   }
 
+  const favoriteIcon = (
+    <FontAwesome6
+      name="star"
+      solid={circuit?.isFavorite ?? false}
+      size={20}
+      color={circuit?.isFavorite ? "#f59e0b" : isDark ? "#71717a" : "#a1a1aa"}
+    />
+  );
+
   return (
     <KeyboardAvoidingView
       className="flex-1"
@@ -316,7 +329,7 @@ export default function CircuitDetailScreen() {
       <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ paddingBottom: 40 }}
+          contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -325,18 +338,20 @@ export default function CircuitDetailScreen() {
             locations={[0, 0.5, 1]}
             style={{
               paddingTop: insets.top + 20,
-              paddingHorizontal: 20,
+              ...bleedSides(insets, 20),
               paddingBottom: 16,
             }}
           >
             {/* Header */}
             <View className="flex-row items-center justify-between mb-4">
-              <Pressable onPress={() => router.back()}>
-                <Text className="text-sm font-medium text-sky-400">
-                  {t("common.back")}
-                </Text>
-              </Pressable>
-              <Text className="text-xs text-zinc-500 dark:text-zinc-400">
+              {!sideColumn && (
+                <Pressable onPress={() => router.back()}>
+                  <Text className="text-sm font-medium text-sky-400">
+                    {t("common.back")}
+                  </Text>
+                </Pressable>
+              )}
+              <Text className="ml-auto text-xs text-zinc-500 dark:text-zinc-400">
                 {t("circuits.trackDetails")}
               </Text>
             </View>
@@ -359,26 +374,17 @@ export default function CircuitDetailScreen() {
                 </Text>
               </View>
               <View className="items-end gap-2">
-                <Pressable
-                  onPress={handleToggleFavorite}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("circuits.toggleFavorite")}
-                  accessibilityState={{ selected: circuit?.isFavorite ?? false }}
-                >
-                  <FontAwesome6
-                    name="star"
-                    solid={circuit?.isFavorite ?? false}
-                    size={20}
-                    color={
-                      circuit?.isFavorite
-                        ? "#f59e0b"
-                        : isDark
-                          ? "#71717a"
-                          : "#a1a1aa"
-                    }
-                  />
-                </Pressable>
+                {!sideColumn && (
+                  <Pressable
+                    onPress={handleToggleFavorite}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("circuits.toggleFavorite")}
+                    accessibilityState={{ selected: circuit?.isFavorite ?? false }}
+                  >
+                    {favoriteIcon}
+                  </Pressable>
+                )}
                 <StatusPill
                   text={displayCircuit?.layoutName ?? t("common.track")}
                   color="sky"
@@ -852,6 +858,27 @@ export default function CircuitDetailScreen() {
             </Pressable>
           </View>
         </ScrollView>
+        {sideColumn && (
+          <SideColumn column={sideColumn}>
+            <SideColumnButton
+              onPress={() => router.back()}
+              accessibilityLabel={t("common.back")}
+            >
+              <Ionicons
+                name="chevron-back"
+                size={22}
+                color={isDark ? "#e4e4e7" : "#3f3f46"}
+              />
+            </SideColumnButton>
+            <SideColumnButton
+              onPress={handleToggleFavorite}
+              accessibilityLabel={t("circuits.toggleFavorite")}
+              accessibilityState={{ selected: circuit?.isFavorite ?? false }}
+            >
+              {favoriteIcon}
+            </SideColumnButton>
+          </SideColumn>
+        )}
       </View>
     </KeyboardAvoidingView>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -247,14 +248,14 @@ export default function LeaderboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#18181b' }}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header gradient */}
         <LinearGradient
           colors={gradientColors}
           locations={[0, 0.5, 1]}
-          style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 24 }}
+          style={{ paddingTop: insets.top + 12, ...bleedSides(insets, 20), paddingBottom: 24 }}
         >
           {/* Nav row */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>

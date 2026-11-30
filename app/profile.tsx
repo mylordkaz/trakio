@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -200,7 +201,7 @@ export default function ProfileScreen() {
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
@@ -208,7 +209,7 @@ export default function ProfileScreen() {
         <LinearGradient
           colors={gradientColors}
           locations={[0, 0.5, 1]}
-          style={{ paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 20 }}
+          style={{ paddingTop: insets.top + 20, ...bleedSides(insets, 20), paddingBottom: 20 }}
         >
           {/* Header row */}
           <View className="flex-row items-center justify-between mb-4">
