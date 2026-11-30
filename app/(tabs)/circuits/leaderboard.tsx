@@ -194,20 +194,13 @@ export default function LeaderboardScreen() {
   const { locale } = useMenu();
 
   useEffect(() => {
-    if (!id) {
-      setTrack(null);
-      return;
-    }
+    if (!id) return;
 
     void getTrackById(db, id).then(setTrack);
   }, [db, id]);
 
   useEffect(() => {
-    if (!id) {
-      setEntries([]);
-      setLoadErrorKey(null);
-      return;
-    }
+    if (!id) return;
 
     let isMounted = true;
 

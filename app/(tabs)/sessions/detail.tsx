@@ -193,12 +193,13 @@ export default function SessionDetailScreen() {
   } | null>(null);
   // Read once: closing the dialog clears the param, which must not reload.
   const isArrivalFromRecordingRef = useRef(completed === '1');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingSession, setIsLoading] = useState(true);
+  const isLoading = id ? isLoadingSession : false;
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   // The key is stored, not the message: a translated string held in
   // state would not follow a language change, and making the effect
   // that sets it depend on the translator would re-run a data load.
-  const loadError = loadErrorKey ? t(loadErrorKey) : null;
+  const loadError = !id ? t('sessions.sessionNotFound') : loadErrorKey ? t(loadErrorKey) : null;
   const [isEditing, setIsEditing] = useState(false);
   const [newNote, setNewNote] = useState('');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -212,7 +213,7 @@ export default function SessionDetailScreen() {
   const [holeBridges, setHoleBridges] = useState<{ sessionId: string; bridges: BridgeLine[] } | null>(
     null
   );
-  const share = useShareSession(sessionDetail);
+  const { storyCardRef, xPostCardRef, ...share } = useShareSession(sessionDetail);
   const { hasProAccess } = useEntitlements();
   const leaderboardShare = useLeaderboardShare(sessionDetail?.track.id);
 
@@ -247,58 +248,53 @@ export default function SessionDetailScreen() {
     }
   }, [db]);
 
-  const loadSession = useCallback(async () => {
-    if (!id) {
-      setLoadErrorKey('sessions.sessionNotFound');
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      const nextSessionDetail = await getSessionById(db, id);
-
-      if (!nextSessionDetail) {
-        setLoadErrorKey('sessions.sessionNotFound');
-        setSessionDetail(null);
-        return;
-      }
-
-      setSessionDetail(nextSessionDetail);
-      const quarantined = await getRejectedGpsPointsForSession(db, nextSessionDetail.session.id).catch(
-        () => []
-      );
-      setQuarantinedPoints(quarantined);
-      void loadHoleBridges(db, nextSessionDetail, quarantined).then((bridges) =>
-        setHoleBridges({ sessionId: nextSessionDetail.session.id, bridges })
-      );
-      setCarText(nextSessionDetail.session.car ?? '');
-      if (isArrivalFromRecordingRef.current) {
-        isArrivalFromRecordingRef.current = false;
-        const trackId = nextSessionDetail.track.id;
-        setCompletion({
-          previousTrackBestLapMs: await getTrackBestLapMsExcludingSession(
-            db,
-            trackId,
-            nextSessionDetail.session.id
-          ),
-          sharedLapTimeMs: (await getTrackLeaderboardShareState(db, trackId)).sharedLapTimeMs,
-        });
-      }
-      setLoadErrorKey(null);
-      // Share eligibility may wait on the leaderboard server; the session and
-      // its completion dialog render without it.
-      void loadShareState(nextSessionDetail);
-    } catch {
-      setLoadErrorKey('sessions.unableToLoadSession');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [db, id, loadShareState]);
-
   useEffect(() => {
+    if (!id) return;
+
+    async function loadSession() {
+      try {
+        const nextSessionDetail = await getSessionById(db, id);
+
+        if (!nextSessionDetail) {
+          setLoadErrorKey('sessions.sessionNotFound');
+          setSessionDetail(null);
+          return;
+        }
+
+        setSessionDetail(nextSessionDetail);
+        const quarantined = await getRejectedGpsPointsForSession(db, nextSessionDetail.session.id).catch(
+          () => []
+        );
+        setQuarantinedPoints(quarantined);
+        void loadHoleBridges(db, nextSessionDetail, quarantined).then((bridges) =>
+          setHoleBridges({ sessionId: nextSessionDetail.session.id, bridges })
+        );
+        setCarText(nextSessionDetail.session.car ?? '');
+        if (isArrivalFromRecordingRef.current) {
+          isArrivalFromRecordingRef.current = false;
+          const trackId = nextSessionDetail.track.id;
+          setCompletion({
+            previousTrackBestLapMs: await getTrackBestLapMsExcludingSession(
+              db,
+              trackId,
+              nextSessionDetail.session.id
+            ),
+            sharedLapTimeMs: (await getTrackLeaderboardShareState(db, trackId)).sharedLapTimeMs,
+          });
+        }
+        setLoadErrorKey(null);
+        // Share eligibility may wait on the leaderboard server; the session and
+        // its completion dialog render without it.
+        void loadShareState(nextSessionDetail);
+      } catch {
+        setLoadErrorKey('sessions.unableToLoadSession');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
     void loadSession();
-  }, [loadSession]);
+  }, [db, id, loadShareState]);
 
   async function handleAddNote() {
     const text = newNote.trim();
@@ -1055,7 +1051,7 @@ export default function SessionDetailScreen() {
 
         {sessionDetail ? (
           <View
-            ref={share.storyCardRef}
+            ref={storyCardRef}
             collapsable={false}
             pointerEvents="none"
             style={{ position: 'absolute', left: -10000, top: 0 }}
@@ -1081,7 +1077,7 @@ export default function SessionDetailScreen() {
 
         {sessionDetail ? (
           <View
-            ref={share.xPostCardRef}
+            ref={xPostCardRef}
             collapsable={false}
             pointerEvents="none"
             style={{ position: 'absolute', left: -10000, top: 0 }}
