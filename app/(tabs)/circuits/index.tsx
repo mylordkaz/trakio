@@ -7,9 +7,13 @@ import {
   TextInput,
   Pressable,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { bleedSides, sideInsets } from "@/utils/safeAreaLayout";
 import { useSideColumn } from "@/hooks/useSideColumn";
+import { useWideLayout } from "@/hooks/useWideLayout";
 import { SideColumn, SideColumnButton } from "@/components/SideColumn";
 import { LinearGradient } from "expo-linear-gradient";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
@@ -27,6 +31,7 @@ import { useMenu } from "@/contexts/MenuContext";
 import { localizeTrack } from "@/utils/track-localization";
 import CircuitCard from "@/components/circuits/CircuitCard";
 import CircuitRequestModal from "@/components/circuits/CircuitRequestModal";
+import CircuitDetail from "@/components/circuits/CircuitDetail";
 
 type ListMode = "all" | "favorites" | "recent" | "nearby";
 
@@ -53,11 +58,16 @@ function countryName(code: string, t: TranslateFn): string {
 
 export default function CircuitsScreen() {
   const t = useT();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
+  const isWide = useWideLayout();
+  // On a wide window the list sits in the right column, so only the right
+  // inset applies to it.
+  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
   const router = useRouter();
   const db = useSQLiteContext();
   const [mode, setMode] = useState<ListMode>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [sortAscending, setSortAscending] = useState(true);
@@ -316,6 +326,18 @@ export default function CircuitsScreen() {
     sortAscending,
   ]);
 
+  // A selection that the current filter no longer lists falls back to the
+  // first listed circuit, so the detail pane always shows something listed.
+  const activeId =
+    selectedId !== null &&
+    visibleCircuits.some((circuit) => circuit.id === selectedId)
+      ? selectedId
+      : (visibleCircuits[0]?.id ?? null);
+  const activeCircuit =
+    activeId !== null
+      ? (visibleCircuits.find((circuit) => circuit.id === activeId) ?? null)
+      : null;
+
   const loadError = mode === "recent" ? recentError : circuitsError;
   const isEmpty = !isLoading && !loadError && visibleCircuits.length === 0;
 
@@ -344,12 +366,17 @@ export default function CircuitsScreen() {
 
   const handlePressTrack = useCallback(
     (trackId: string) => {
+      if (isWide) {
+        setSelectedId(trackId);
+        return;
+      }
+
       router.push({
         pathname: "/(tabs)/circuits/detail",
         params: { id: trackId },
       });
     },
-    [router],
+    [isWide, router],
   );
 
   function openCircuitRequest(circuitName = "") {
@@ -575,8 +602,8 @@ export default function CircuitsScreen() {
     </LinearGradient>
   );
 
-  return (
-    <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+  const list = (
+    <>
       <FlatList
         data={visibleCircuits}
         keyExtractor={(item) => item.id}
@@ -589,6 +616,7 @@ export default function CircuitsScreen() {
               circuit={item}
               locale={locale}
               isDark={isDark}
+              isSelected={isWide && item.id === activeId}
               distanceMeters={
                 mode === "nearby" ? (distances?.get(item.id) ?? null) : null
               }
@@ -660,6 +688,45 @@ export default function CircuitsScreen() {
           </SideColumnButton>
         </SideColumn>
       )}
+    </>
+  );
+
+  if (!isWide) {
+    return (
+      <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+        {list}
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+        <View className="flex-1">
+          {activeId !== null ? (
+            // Keyed so every circuit starts from a fresh detail: loading
+            // state and note drafts must not carry over from the previous one.
+            <CircuitDetail
+              key={activeId}
+              id={activeId}
+              favorite={{
+                isFavorite: activeCircuit?.isFavorite ?? false,
+                onToggle: () => handleToggleFavorite(activeId),
+              }}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center p-5">
+              <Text className="text-sm text-zinc-400 dark:text-zinc-500">
+                {t("circuits.trackMap")}
+              </Text>
+            </View>
+          )}
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+        {list}
+      </View>
     </View>
   );
 }

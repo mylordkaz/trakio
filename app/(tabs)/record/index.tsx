@@ -4,9 +4,11 @@ import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, cancelAnimation } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useSideColumn } from '@/hooks/useSideColumn';
+import { useWideLayout } from '@/hooks/useWideLayout';
+import TrackMapPane from '@/components/circuits/TrackMapPane';
 import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -76,8 +78,12 @@ export default function PreSessionScreen() {
   const router = useRouter();
   const { trackId } = useLocalSearchParams<{ trackId?: string }>();
   const db = useSQLiteContext();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
+  const isWide = useWideLayout();
+  // On a wide window the screen sits in the right column, so only the right
+  // inset applies to it.
+  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
   const [circuits, setCircuits] = useState<TrackListItem[]>([]);
   const [selectedCircuit, setSelectedCircuit] = useState<TrackListItem | null>(null);
   const [showCircuitPicker, setShowCircuitPicker] = useState(false);
@@ -613,7 +619,7 @@ export default function PreSessionScreen() {
     }
   }, [isSessionReady, badgeOpacity]);
 
-  return (
+  const content = (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
@@ -884,6 +890,24 @@ export default function PreSessionScreen() {
           </SideColumnButton>
         </SideColumn>
       )}
+    </View>
+  );
+
+  if (!isWide) {
+    return content;
+  }
+
+  return (
+    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+        <View className="flex-1">
+          <TrackMapPane key={selectedCircuit?.id ?? ''} trackId={selectedCircuit?.id ?? null} />
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+        {content}
+      </View>
     </View>
   );
 }

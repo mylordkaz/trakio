@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View, Text, ScrollView, TextInput, Pressable, RefreshControl } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useSideColumn } from '@/hooks/useSideColumn';
+import { useWideLayout } from '@/hooks/useWideLayout';
 import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ import { useHeaderGradient } from '@/hooks/useHeaderGradient';
 import { useMenu } from '@/contexts/MenuContext';
 import { formatLapTime } from '@/utils/format';
 import { getTrackDisplayTitle } from '@/utils/track-localization';
+import SessionDetailView from '@/components/sessions/SessionDetailView';
 
 const FILTER_KEYS = ['sessions.all', 'sessions.recent', 'sessions.best'] as const;
 
@@ -37,8 +39,12 @@ function formatSessionTime(value: string, locale: string) {
 
 export default function SessionListScreen() {
   const t = useT();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
+  const isWide = useWideLayout();
+  // On a wide window the list sits in the right column, so only the right
+  // inset applies to it.
+  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
   const router = useRouter();
   const { trackId, trackName: trackNameParam } = useLocalSearchParams<{ trackId?: string; trackName?: string }>();
   const db = useSQLiteContext();
@@ -55,6 +61,7 @@ export default function SessionListScreen() {
   // that sets it depend on the translator would re-run a data load.
   const loadError = loadErrorKey ? t(loadErrorKey) : null;
   const [editMode, setEditMode] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -142,6 +149,13 @@ export default function SessionListScreen() {
     return matchesTrack && matchesSearch && matchesFilter;
   });
 
+  // A selection that the current filter no longer lists falls back to the
+  // first listed session, so the detail pane always shows something listed.
+  const activeId =
+    selectedId !== null && filteredSessions.some((session) => session.id === selectedId)
+      ? selectedId
+      : (filteredSessions[0]?.id ?? null);
+
   const activeTrackSession = activeTrackFilter
     ? sessions.find((session) => session.trackId === activeTrackFilter) ?? null
     : null;
@@ -177,6 +191,16 @@ export default function SessionListScreen() {
     [db, t]
   );
 
+  // Quiet refetch after the detail pane edits a session; a failure leaves the
+  // list as it is and the next focus reloads it.
+  const refreshSessions = useCallback(async () => {
+    try {
+      setSessions(await listSessions(db));
+    } catch {
+      return;
+    }
+  }, [db]);
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setActiveTrackFilter(null);
@@ -195,7 +219,7 @@ export default function SessionListScreen() {
     }
   }, [db]);
 
-  return (
+  const list = (
     <Pressable
       className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden"
       onPress={() => {
@@ -330,9 +354,18 @@ export default function SessionListScreen() {
                     return;
                   }
 
+                  if (isWide) {
+                    setSelectedId(session.id);
+                    return;
+                  }
+
                   router.push({ pathname: '/(tabs)/sessions/detail', params: { id: session.id } });
                 }}
-                className="flex-1 rounded-3xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4"
+                className={`flex-1 rounded-3xl bg-zinc-100 dark:bg-white/5 border p-4 ${
+                  isWide && session.id === activeId
+                    ? 'border-violet-500'
+                    : 'border-zinc-200 dark:border-white/10'
+                }`}
               >
                 <View className="flex-row justify-between items-start mb-3">
                   <View className="flex-1 mr-3">
@@ -405,5 +438,40 @@ export default function SessionListScreen() {
         </SideColumn>
       )}
     </Pressable>
+  );
+
+  if (!isWide) {
+    return list;
+  }
+
+  return (
+    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+        <View className="flex-1">
+          {activeId !== null ? (
+            // Keyed so every session starts from a fresh detail: loading
+            // state and note drafts must not carry over from the previous one.
+            <SessionDetailView
+              key={activeId}
+              id={activeId}
+              onDeleted={() =>
+                setSessions((prev) => prev.filter((session) => session.id !== activeId))
+              }
+              onChanged={refreshSessions}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center p-5">
+              <Text className="text-sm text-zinc-400 dark:text-zinc-500">
+                {t('sessions.noSessionsFound')}
+              </Text>
+            </View>
+          )}
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+        {list}
+      </View>
+    </View>
   );
 }

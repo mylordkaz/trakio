@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import type { SideColumn as SideColumnLayout } from '@/hooks/useSideColumn';
 
 const BUTTON_SIZE = 44;
 
 export function SideColumn({ column, children }: { column: SideColumnLayout; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+
   return (
     <View
       pointerEvents="box-none"
       style={{
         position: 'absolute',
         top: column.top,
-        left: column.centerX - BUTTON_SIZE / 2,
+        // Measured from the right edge: a pane in a split layout shares that
+        // edge with the window, its left edge it does not.
+        right: width - column.centerX - BUTTON_SIZE / 2,
         width: BUTTON_SIZE,
         alignItems: 'center',
         gap: 12,

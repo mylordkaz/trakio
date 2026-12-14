@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  Dimensions,
   Image,
   Pressable,
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -28,8 +28,7 @@ import { EXTERNAL_GPS_ENABLED } from "@/constants/featureFlags";
 import { getUserProfile } from "@/db";
 import type { UserRow } from "@/db";
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const DRAWER_WIDTH = SCREEN_WIDTH * 0.85;
+const DRAWER_MAX_WIDTH = 360;
 
 type AppearanceMode = "light" | "dark" | "system";
 
@@ -127,9 +126,12 @@ export default function MenuDrawer() {
     opacity: interpolate(progress.value, [0, 1], [0, 1]),
   }));
 
+  const { width: windowWidth } = useWindowDimensions();
+  const drawerWidth = Math.min(windowWidth * 0.85, DRAWER_MAX_WIDTH, windowWidth - insets.right);
+
   const drawerStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: interpolate(progress.value, [0, 1], [-DRAWER_WIDTH, 0]) },
+      { translateX: interpolate(progress.value, [0, 1], [-drawerWidth, 0]) },
     ],
   }));
 
@@ -167,7 +169,7 @@ export default function MenuDrawer() {
             top: 0,
             left: 0,
             bottom: 0,
-            width: Math.min(DRAWER_WIDTH, SCREEN_WIDTH - insets.right),
+            width: drawerWidth,
             zIndex: 101,
           },
           drawerStyle,
