@@ -5,6 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { setRecordingOrientation } from '@/utils/orientationPolicy';
 import { useSharedValue } from 'react-native-reanimated';
 import { useT, type TranslateFn } from '@/hooks/useT';
 import ProLimitModal from '@/components/ProLimitModal';
@@ -161,7 +162,7 @@ export default function RecordingScreen() {
 
   useEffect(() => {
     let isMounted = true;
-    void ScreenOrientation.unlockAsync();
+    void setRecordingOrientation(true);
     void ScreenOrientation.getOrientationAsync()
       .then((orientation) => {
         if (isMounted) {
@@ -184,7 +185,7 @@ export default function RecordingScreen() {
     return () => {
       isMounted = false;
       ScreenOrientation.removeOrientationChangeListener(subscription);
-      void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+      void setRecordingOrientation(false);
     };
   }, []);
 
@@ -613,10 +614,10 @@ export default function RecordingScreen() {
       sessionId = runtimeSnapshot?.sessionId ?? '';
     }
 
-    // The session screen is portrait-only. A failed lock or a missed
-    // orientation event must never keep the user from their session, so
-    // navigation follows the lock attempt rather than the listener.
-    await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+    // A failed lock or a missed orientation event must never keep the user
+    // from their session, so navigation follows the lock attempt rather
+    // than the listener.
+    await setRecordingOrientation(false).catch(() => undefined);
     setIsLandscape(false);
     setPendingSessionId(sessionId);
   }

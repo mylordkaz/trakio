@@ -13,6 +13,8 @@ import { useColorScheme } from '@/hooks/useColorScheme';
 import { useAppUpdatePrompt } from '@/hooks/useAppUpdatePrompt';
 import i18n from '@/i18n';
 import { getOrCreatePublisherIdSync } from '@/services/publisher-id';
+import { addHingeListener, startHingeUpdates } from '@/modules/duo-layout';
+import { setHingeState } from '@/utils/orientationPolicy';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,6 +51,14 @@ export default function RootLayout() {
     hasAppliedInitialAppearance.current = true;
     setColorScheme(initialAppearance);
   }, [setColorScheme]);
+
+  useEffect(() => {
+    const subscription = addHingeListener((state) => {
+      void setHingeState(state);
+    });
+    void startHingeUpdates().then((state) => setHingeState(state));
+    return () => subscription?.remove();
+  }, []);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(screenBackground);
