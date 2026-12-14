@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -13,11 +13,20 @@ import {
 } from "react-native-safe-area-context";
 import { bleedSides, sideInsets } from "@/utils/safeAreaLayout";
 import { useSideColumn } from "@/hooks/useSideColumn";
-import { useWideLayout } from "@/hooks/useWideLayout";
+import {
+  leadingPaneInsets,
+  trailingPaneInsets,
+  useSplitLayout,
+} from "@/hooks/useSplitLayout";
 import { SideColumn, SideColumnButton } from "@/components/SideColumn";
 import { LinearGradient } from "expo-linear-gradient";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import * as Location from "expo-location";
 import { useT, type TranslateFn } from "@/hooks/useT";
@@ -60,14 +69,30 @@ export default function CircuitsScreen() {
   const t = useT();
   const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
-  const isWide = useWideLayout();
-  // On a wide window the list sits in the right column, so only the right
-  // inset applies to it.
-  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the detail pane the list keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const router = useRouter();
+  const isFocused = useIsFocused();
+  const { selectedId: selectedIdParam } = useLocalSearchParams<{
+    selectedId?: string;
+  }>();
   const db = useSQLiteContext();
   const [mode, setMode] = useState<ListMode>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedIdParam) return;
+
+    // The param is a one-shot command from the detail screen on unfold, not
+    // derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(selectedIdParam);
+    router.setParams({ selectedId: undefined });
+  }, [router, selectedIdParam]);
+
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [sortAscending, setSortAscending] = useState(true);
@@ -337,6 +362,20 @@ export default function CircuitsScreen() {
     activeId !== null
       ? (visibleCircuits.find((circuit) => circuit.id === activeId) ?? null)
       : null;
+
+  // Folding takes the pane away; once the user chose a circuit, whatever the
+  // pane shows stays open as a pushed screen instead of vanishing.
+  const wasSplitRef = useRef(isWide);
+  useEffect(() => {
+    const wasSplit = wasSplitRef.current;
+    wasSplitRef.current = isWide;
+    if (wasSplit && !isWide && isFocused && selectedId !== null && activeId !== null) {
+      router.push({
+        pathname: "/(tabs)/circuits/detail",
+        params: { id: activeId },
+      });
+    }
+  }, [isWide, isFocused, selectedId, activeId, router]);
 
   const loadError = mode === "recent" ? recentError : circuitsError;
   const isEmpty = !isLoading && !loadError && visibleCircuits.length === 0;
@@ -700,8 +739,10 @@ export default function CircuitsScreen() {
   }
 
   return (
-    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
-      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+    <View
+      className={`flex-1 ${split === "row" ? "flex-row" : "flex-col"} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
         <View className="flex-1">
           {activeId !== null ? (
             // Keyed so every circuit starts from a fresh detail: loading
@@ -724,7 +765,9 @@ export default function CircuitsScreen() {
         </View>
       </SafeAreaInsetsContext.Provider>
       {/* Equal halves put the divider on the hinge of an unfolded display. */}
-      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+      <View
+        className={`flex-1 ${split === "row" ? "border-l" : "border-t"} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
         {list}
       </View>
     </View>

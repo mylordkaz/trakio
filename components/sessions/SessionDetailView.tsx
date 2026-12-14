@@ -213,8 +213,6 @@ export default function SessionDetailView({
     previousTrackBestLapMs: number | null;
     sharedLapTimeMs: number | null;
   } | null>(null);
-  // Read once: closing the dialog clears the param, which must not reload.
-  const isArrivalFromRecordingRef = useRef(completed === '1');
   const [isLoadingSession, setIsLoading] = useState(true);
   const isLoading = id ? isLoadingSession : false;
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
@@ -293,18 +291,6 @@ export default function SessionDetailView({
           setHoleBridges({ sessionId: nextSessionDetail.session.id, bridges })
         );
         setCarText(nextSessionDetail.session.car ?? '');
-        if (isArrivalFromRecordingRef.current) {
-          isArrivalFromRecordingRef.current = false;
-          const trackId = nextSessionDetail.track.id;
-          setCompletion({
-            previousTrackBestLapMs: await getTrackBestLapMsExcludingSession(
-              db,
-              trackId,
-              nextSessionDetail.session.id
-            ),
-            sharedLapTimeMs: (await getTrackLeaderboardShareState(db, trackId)).sharedLapTimeMs,
-          });
-        }
         setLoadErrorKey(null);
         // Share eligibility may wait on the leaderboard server; the session and
         // its completion dialog render without it.
@@ -318,6 +304,30 @@ export default function SessionDetailView({
 
     void loadSession();
   }, [db, id, loadShareState]);
+
+  // The flag may arrive after the session is shown (the list hands a
+  // finished session to an existing pane), so it is handled whenever it is
+  // set rather than read once at mount. Closing the dialog clears it.
+  const loadedSessionId = sessionDetail?.session.id ?? null;
+  const loadedTrackId = sessionDetail?.track.id ?? null;
+  useEffect(() => {
+    if (completed !== '1' || loadedSessionId === null || loadedTrackId === null) return;
+    let cancelled = false;
+    void (async () => {
+      const previousTrackBestLapMs = await getTrackBestLapMsExcludingSession(
+        db,
+        loadedTrackId,
+        loadedSessionId
+      );
+      const { sharedLapTimeMs } = await getTrackLeaderboardShareState(db, loadedTrackId);
+      if (!cancelled) {
+        setCompletion({ previousTrackBestLapMs, sharedLapTimeMs });
+      }
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [completed, db, loadedSessionId, loadedTrackId]);
 
   async function handleAddNote() {
     const text = newNote.trim();

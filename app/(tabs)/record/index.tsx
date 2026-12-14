@@ -7,7 +7,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useSideColumn } from '@/hooks/useSideColumn';
-import { useWideLayout } from '@/hooks/useWideLayout';
+import { leadingPaneInsets, trailingPaneInsets, useSplitLayout } from '@/hooks/useSplitLayout';
 import TrackMapPane from '@/components/circuits/TrackMapPane';
 import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -80,10 +80,11 @@ export default function PreSessionScreen() {
   const db = useSQLiteContext();
   const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
-  const isWide = useWideLayout();
-  // On a wide window the screen sits in the right column, so only the right
-  // inset applies to it.
-  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the map pane the screen keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const [circuits, setCircuits] = useState<TrackListItem[]>([]);
   const [selectedCircuit, setSelectedCircuit] = useState<TrackListItem | null>(null);
   const [showCircuitPicker, setShowCircuitPicker] = useState(false);
@@ -898,14 +899,18 @@ export default function PreSessionScreen() {
   }
 
   return (
-    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
-      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+    <View
+      className={`flex-1 ${split === 'row' ? 'flex-row' : 'flex-col'} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
         <View className="flex-1">
           <TrackMapPane key={selectedCircuit?.id ?? ''} trackId={selectedCircuit?.id ?? null} />
         </View>
       </SafeAreaInsetsContext.Provider>
       {/* Equal halves put the divider on the hinge of an unfolded display. */}
-      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+      <View
+        className={`flex-1 ${split === 'row' ? 'border-l' : 'border-t'} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
         {content}
       </View>
     </View>

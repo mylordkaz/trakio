@@ -22,6 +22,7 @@ export type HingeState = {
 
 type DuoLayoutEvents = {
   onHingeChange(state: HingeState): void;
+  onReservedRegionsChange(event: { regions: OcclusionRegion[] }): void;
 };
 
 type DuoLayoutNativeModule = {
@@ -47,4 +48,14 @@ export function startHingeUpdates(): Promise<HingeState> {
 
 export function addHingeListener(listener: (state: HingeState) => void): EventSubscription | null {
   return DuoLayout ? DuoLayout.addListener('onHingeChange', listener) : null;
+}
+
+// Fires with the full active list whenever an occlusion region appears,
+// disappears or moves, e.g. the Dynamic Island expanding for a Live Activity.
+export function addOcclusionRegionListener(
+  listener: (regions: OcclusionRegion[]) => void,
+): EventSubscription | null {
+  return DuoLayout
+    ? DuoLayout.addListener('onReservedRegionsChange', (event) => listener(event.regions))
+    : null;
 }

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View, Text, ScrollView, TextInput, Pressable, RefreshControl } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useSideColumn } from '@/hooks/useSideColumn';
-import { useWideLayout } from '@/hooks/useWideLayout';
+import { leadingPaneInsets, trailingPaneInsets, useSplitLayout } from '@/hooks/useSplitLayout';
 import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useT } from '@/hooks/useT';
 import StatusPill from '@/components/StatusPill';
@@ -41,12 +41,24 @@ export default function SessionListScreen() {
   const t = useT();
   const windowInsets = useSafeAreaInsets();
   const sideColumn = useSideColumn();
-  const isWide = useWideLayout();
-  // On a wide window the list sits in the right column, so only the right
-  // inset applies to it.
-  const insets = isWide ? { ...windowInsets, left: 0 } : windowInsets;
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the detail pane the list keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const router = useRouter();
-  const { trackId, trackName: trackNameParam } = useLocalSearchParams<{ trackId?: string; trackName?: string }>();
+  const isFocused = useIsFocused();
+  const {
+    trackId,
+    trackName: trackNameParam,
+    selectedId: selectedIdParam,
+    completed: completedParam,
+  } = useLocalSearchParams<{
+    trackId?: string;
+    trackName?: string;
+    selectedId?: string;
+    completed?: string;
+  }>();
   const db = useSQLiteContext();
   const [activeFilter, setActiveFilter] = useState(0);
   const [activeTrackFilter, setActiveTrackFilter] = useState<string | null>(null);
@@ -62,6 +74,8 @@ export default function SessionListScreen() {
   const loadError = loadErrorKey ? t(loadErrorKey) : null;
   const [editMode, setEditMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The session whose completion dialog is still to be shown in the pane.
+  const [completedId, setCompletedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -79,6 +93,17 @@ export default function SessionListScreen() {
     setActiveTrackFilterName(trackNameParam ?? null);
     router.replace('/(tabs)/sessions');
   }, [router, trackId, trackNameParam]);
+
+  useEffect(() => {
+    if (!selectedIdParam) return;
+
+    // The params are a one-shot command from the detail screen on unfold, not
+    // derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(selectedIdParam);
+    setCompletedId(completedParam === '1' ? selectedIdParam : null);
+    router.setParams({ selectedId: undefined, completed: undefined });
+  }, [router, selectedIdParam, completedParam]);
 
   useFocusEffect(
     useCallback(() => {
@@ -155,6 +180,21 @@ export default function SessionListScreen() {
     selectedId !== null && filteredSessions.some((session) => session.id === selectedId)
       ? selectedId
       : (filteredSessions[0]?.id ?? null);
+
+  // Folding takes the pane away; once the user chose a session, whatever the
+  // pane shows stays open as a pushed screen instead of vanishing, with its
+  // completion dialog if due.
+  const wasSplitRef = useRef(isWide);
+  useEffect(() => {
+    const wasSplit = wasSplitRef.current;
+    wasSplitRef.current = isWide;
+    if (wasSplit && !isWide && isFocused && selectedId !== null && activeId !== null) {
+      router.push({
+        pathname: '/(tabs)/sessions/detail',
+        params: { id: activeId, completed: completedId === activeId ? '1' : undefined },
+      });
+    }
+  }, [isWide, isFocused, selectedId, activeId, completedId, router]);
 
   const activeTrackSession = activeTrackFilter
     ? sessions.find((session) => session.trackId === activeTrackFilter) ?? null
@@ -445,8 +485,10 @@ export default function SessionListScreen() {
   }
 
   return (
-    <View className="flex-1 flex-row bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
-      <SafeAreaInsetsContext.Provider value={{ ...windowInsets, right: 0 }}>
+    <View
+      className={`flex-1 ${split === 'row' ? 'flex-row' : 'flex-col'} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
         <View className="flex-1">
           {activeId !== null ? (
             // Keyed so every session starts from a fresh detail: loading
@@ -454,6 +496,8 @@ export default function SessionListScreen() {
             <SessionDetailView
               key={activeId}
               id={activeId}
+              completed={activeId === completedId ? '1' : undefined}
+              onCompletionClosed={() => setCompletedId(null)}
               onDeleted={() =>
                 setSessions((prev) => prev.filter((session) => session.id !== activeId))
               }
@@ -469,7 +513,9 @@ export default function SessionListScreen() {
         </View>
       </SafeAreaInsetsContext.Provider>
       {/* Equal halves put the divider on the hinge of an unfolded display. */}
-      <View className="flex-1 border-l border-zinc-200 dark:border-white/10 overflow-hidden">
+      <View
+        className={`flex-1 ${split === 'row' ? 'border-l' : 'border-t'} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
         {list}
       </View>
     </View>
