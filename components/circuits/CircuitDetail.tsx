@@ -19,6 +19,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import TrackMap from "@/components/circuits/TrackMap";
 import { useT, type TranslateFn } from "@/hooks/useT";
+import { useDraftState } from "@/hooks/useDraftState";
 import StatusPill from "@/components/StatusPill";
 import Card from "@/components/Card";
 import type { TrackDetail, TrackNoteRow } from "@/db";
@@ -95,10 +96,10 @@ export default function CircuitDetail({ id, onBack, favorite }: Props) {
   // that sets it depend on the translator would re-run a data load.
   const leaderboardError = leaderboardErrorKey ? t(leaderboardErrorKey) : null;
   const [userBestLapMs, setUserBestLapMs] = useState<number | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [newNote, setNewNote] = useState("");
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingNoteText, setEditingNoteText] = useState("");
+  const [isEditing, setIsEditing] = useDraftState(id, "isEditing", false);
+  const [newNote, setNewNote] = useDraftState(id, "newNote", "");
+  const [editingNoteId, setEditingNoteId] = useDraftState<string | null>(id, "editingNoteId", null);
+  const [editingNoteText, setEditingNoteText] = useDraftState(id, "editingNoteText", "");
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const scrollRef = useRef<ScrollViewInstance>(null);

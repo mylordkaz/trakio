@@ -10,6 +10,7 @@ import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { useT } from '@/hooks/useT';
+import { useDraftState } from '@/hooks/useDraftState';
 import StatusPill from '@/components/StatusPill';
 import Card from '@/components/Card';
 import EditableSessionTitle from '@/components/EditableSessionTitle';
@@ -220,13 +221,14 @@ export default function SessionDetailView({
   // state would not follow a language change, and making the effect
   // that sets it depend on the translator would re-run a data load.
   const loadError = !id ? t('sessions.sessionNotFound') : loadErrorKey ? t(loadErrorKey) : null;
-  const [isEditing, setIsEditing] = useState(false);
-  const [newNote, setNewNote] = useState('');
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingNoteText, setEditingNoteText] = useState('');
-  const [isEditingCar, setIsEditingCar] = useState(false);
-  const [carText, setCarText] = useState('');
-  const [selectedLapId, setSelectedLapId] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useDraftState(id, 'isEditing', false);
+  const [newNote, setNewNote] = useDraftState(id, 'newNote', '');
+  const [editingNoteId, setEditingNoteId] = useDraftState<string | null>(id, 'editingNoteId', null);
+  const [editingNoteText, setEditingNoteText] = useDraftState(id, 'editingNoteText', '');
+  const [isEditingCar, setIsEditingCar] = useDraftState(id, 'isEditingCar', false);
+  // The car being typed; the saved car is read from the session itself.
+  const [carText, setCarText] = useDraftState(id, 'carText', '');
+  const [selectedLapId, setSelectedLapId] = useDraftState<string | null>(id, 'selectedLapId', null);
   const [quarantinedPoints, setQuarantinedPoints] = useState<
     Awaited<ReturnType<typeof getRejectedGpsPointsForSession>>
   >([]);
@@ -290,7 +292,6 @@ export default function SessionDetailView({
         void loadHoleBridges(db, nextSessionDetail, quarantined).then((bridges) =>
           setHoleBridges({ sessionId: nextSessionDetail.session.id, bridges })
         );
-        setCarText(nextSessionDetail.session.car ?? '');
         setLoadErrorKey(null);
         // Share eligibility may wait on the leaderboard server; the session and
         // its completion dialog render without it.
@@ -411,7 +412,6 @@ export default function SessionDetailView({
       ...sessionDetail,
       session: { ...sessionDetail.session, car: trimmed },
     });
-    setCarText(trimmed ?? '');
     setIsEditingCar(false);
     onChanged?.();
   }
@@ -831,11 +831,17 @@ export default function SessionDetailView({
                   onBlur={() => void handleSaveCar()}
                 />
               ) : (
-                <Text className={`flex-1 text-sm font-medium text-center ${carText ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}`}>
-                  {carText || t('sessions.carPlaceholder')}
+                <Text className={`flex-1 text-sm font-medium text-center ${sessionDetail?.session.car ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}`}>
+                  {sessionDetail?.session.car || t('sessions.carPlaceholder')}
                 </Text>
               )}
-              <Pressable onPress={() => setIsEditingCar(true)} hitSlop={8}>
+              <Pressable
+                onPress={() => {
+                  setCarText(sessionDetail?.session.car ?? '');
+                  setIsEditingCar(true);
+                }}
+                hitSlop={8}
+              >
                 <Text className="text-sm font-medium text-violet-400">{t('common.edit')}</Text>
               </Pressable>
             </View>
