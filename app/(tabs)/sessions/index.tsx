@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View, Text, ScrollView, TextInput, Pressable, RefreshControl } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
+import { useSideColumn } from '@/hooks/useSideColumn';
+import { leadingPaneInsets, trailingPaneInsets, useSplitLayout } from '@/hooks/useSplitLayout';
+import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useT } from '@/hooks/useT';
 import StatusPill from '@/components/StatusPill';
@@ -14,6 +18,7 @@ import { useHeaderGradient } from '@/hooks/useHeaderGradient';
 import { useMenu } from '@/contexts/MenuContext';
 import { formatLapTime } from '@/utils/format';
 import { getTrackDisplayTitle } from '@/utils/track-localization';
+import SessionDetailView from '@/components/sessions/SessionDetailView';
 
 const FILTER_KEYS = ['sessions.all', 'sessions.recent', 'sessions.best'] as const;
 
@@ -34,15 +39,33 @@ function formatSessionTime(value: string, locale: string) {
 
 export default function SessionListScreen() {
   const t = useT();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the detail pane the list keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const router = useRouter();
-  const { trackId, trackName: trackNameParam } = useLocalSearchParams<{ trackId?: string; trackName?: string }>();
+  const isFocused = useIsFocused();
+  const {
+    trackId,
+    trackName: trackNameParam,
+    selectedId: selectedIdParam,
+    completed: completedParam,
+  } = useLocalSearchParams<{
+    trackId?: string;
+    trackName?: string;
+    selectedId?: string;
+    completed?: string;
+  }>();
   const db = useSQLiteContext();
   const [activeFilter, setActiveFilter] = useState(0);
   const [activeTrackFilter, setActiveTrackFilter] = useState<string | null>(null);
   const [activeTrackFilterName, setActiveTrackFilterName] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sessions, setSessions] = useState<SessionListItem[]>([]);
+  const [loadedAtMs, setLoadedAtMs] = useState(() => Date.now());
   const [isLoading, setIsLoading] = useState(true);
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   // The key is stored, not the message: a translated string held in
@@ -50,6 +73,9 @@ export default function SessionListScreen() {
   // that sets it depend on the translator would re-run a data load.
   const loadError = loadErrorKey ? t(loadErrorKey) : null;
   const [editMode, setEditMode] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The session whose completion dialog is still to be shown in the pane.
+  const [completedId, setCompletedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -61,10 +87,23 @@ export default function SessionListScreen() {
       return;
     }
 
+    // The params are a one-shot command from the circuit screen, not derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveTrackFilter(trackId);
     setActiveTrackFilterName(trackNameParam ?? null);
     router.replace('/(tabs)/sessions');
   }, [router, trackId, trackNameParam]);
+
+  useEffect(() => {
+    if (!selectedIdParam) return;
+
+    // The params are a one-shot command from the detail screen on unfold, not
+    // derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(selectedIdParam);
+    setCompletedId(completedParam === '1' ? selectedIdParam : null);
+    router.setParams({ selectedId: undefined, completed: undefined });
+  }, [router, selectedIdParam, completedParam]);
 
   useFocusEffect(
     useCallback(() => {
@@ -80,6 +119,7 @@ export default function SessionListScreen() {
           }
 
           setSessions(nextSessions);
+          setLoadedAtMs(Date.now());
           setLoadErrorKey(null);
         } catch {
           if (!isMounted) {
@@ -128,11 +168,33 @@ export default function SessionListScreen() {
       dateLabel.toLowerCase().includes(search.toLowerCase());
     const matchesFilter =
       activeFilter === 0 ||
-      (activeFilter === 1 && (Date.now() - new Date(session.startedAt).getTime()) <= 7 * 24 * 60 * 60 * 1000) ||
+      (activeFilter === 1 && (loadedAtMs - new Date(session.startedAt).getTime()) <= 7 * 24 * 60 * 60 * 1000) ||
       (activeFilter === 2 && session.displayStatus === 'Best');
 
     return matchesTrack && matchesSearch && matchesFilter;
   });
+
+  // A selection that the current filter no longer lists falls back to the
+  // first listed session, so the detail pane always shows something listed.
+  const activeId =
+    selectedId !== null && filteredSessions.some((session) => session.id === selectedId)
+      ? selectedId
+      : (filteredSessions[0]?.id ?? null);
+
+  // Folding takes the pane away; once the user chose a session, whatever the
+  // pane shows stays open as a pushed screen instead of vanishing, with its
+  // completion dialog if due.
+  const wasSplitRef = useRef(isWide);
+  useEffect(() => {
+    const wasSplit = wasSplitRef.current;
+    wasSplitRef.current = isWide;
+    if (wasSplit && !isWide && isFocused && selectedId !== null && activeId !== null) {
+      router.push({
+        pathname: '/(tabs)/sessions/detail',
+        params: { id: activeId, completed: completedId === activeId ? '1' : undefined },
+      });
+    }
+  }, [isWide, isFocused, selectedId, activeId, completedId, router]);
 
   const activeTrackSession = activeTrackFilter
     ? sessions.find((session) => session.trackId === activeTrackFilter) ?? null
@@ -169,6 +231,16 @@ export default function SessionListScreen() {
     [db, t]
   );
 
+  // Quiet refetch after the detail pane edits a session; a failure leaves the
+  // list as it is and the next focus reloads it.
+  const refreshSessions = useCallback(async () => {
+    try {
+      setSessions(await listSessions(db));
+    } catch {
+      return;
+    }
+  }, [db]);
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setActiveTrackFilter(null);
@@ -178,6 +250,7 @@ export default function SessionListScreen() {
     try {
       const nextSessions = await listSessions(db);
       setSessions(nextSessions);
+      setLoadedAtMs(Date.now());
       setLoadErrorKey(null);
     } catch {
       setLoadErrorKey('sessions.unableToLoadSession');
@@ -186,7 +259,7 @@ export default function SessionListScreen() {
     }
   }, [db]);
 
-  return (
+  const list = (
     <Pressable
       className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden"
       onPress={() => {
@@ -196,7 +269,7 @@ export default function SessionListScreen() {
       }}
     >
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -208,22 +281,26 @@ export default function SessionListScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 16,
           }}
         >
           <View className="flex-row items-center justify-between mb-4">
             <View className="flex-row items-center gap-3">
-              <Pressable onPress={openMenu} hitSlop={8}>
-                <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
-              </Pressable>
+              {!sideColumn && (
+                <Pressable onPress={openMenu} hitSlop={8}>
+                  <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
+                </Pressable>
+              )}
               <Text className="text-xs text-zinc-500 dark:text-zinc-400">{t('sessions.header')}</Text>
             </View>
-            <Pressable onPress={() => setEditMode((prev) => !prev)}>
-              <Text className="text-base font-medium text-violet-400">
-                {editMode ? t('common.done') : t('common.edit')}
-              </Text>
-            </Pressable>
+            {!sideColumn && (
+              <Pressable onPress={() => setEditMode((prev) => !prev)}>
+                <Text className="text-base font-medium text-violet-400">
+                  {editMode ? t('common.done') : t('common.edit')}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <View className="mb-5">
@@ -317,9 +394,18 @@ export default function SessionListScreen() {
                     return;
                   }
 
+                  if (isWide) {
+                    setSelectedId(session.id);
+                    return;
+                  }
+
                   router.push({ pathname: '/(tabs)/sessions/detail', params: { id: session.id } });
                 }}
-                className="flex-1 rounded-3xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4"
+                className={`flex-1 rounded-3xl bg-zinc-100 dark:bg-white/5 border p-4 ${
+                  isWide && session.id === activeId
+                    ? 'border-violet-500'
+                    : 'border-zinc-200 dark:border-white/10'
+                }`}
               >
                 <View className="flex-row justify-between items-start mb-3">
                   <View className="flex-1 mr-3">
@@ -373,6 +459,65 @@ export default function SessionListScreen() {
         </View>
         */}
       </ScrollView>
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t('common.openMenu')}>
+            <Ionicons name="menu" size={22} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+          </SideColumnButton>
+          <SideColumnButton
+            onPress={() => setEditMode((prev) => !prev)}
+            accessibilityLabel={editMode ? t('common.done') : t('common.edit')}
+            accessibilityState={{ selected: editMode }}
+          >
+            <Ionicons
+              name={editMode ? 'checkmark' : 'pencil'}
+              size={20}
+              color={editMode ? '#a78bfa' : isDark ? '#e4e4e7' : '#3f3f46'}
+            />
+          </SideColumnButton>
+        </SideColumn>
+      )}
     </Pressable>
+  );
+
+  if (!isWide) {
+    return list;
+  }
+
+  return (
+    <View
+      className={`flex-1 ${split === 'row' ? 'flex-row' : 'flex-col'} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
+        <View className="flex-1">
+          {activeId !== null ? (
+            // Keyed so every session starts from a fresh detail: loading
+            // state and note drafts must not carry over from the previous one.
+            <SessionDetailView
+              key={activeId}
+              id={activeId}
+              completed={activeId === completedId ? '1' : undefined}
+              onCompletionClosed={() => setCompletedId(null)}
+              onDeleted={() =>
+                setSessions((prev) => prev.filter((session) => session.id !== activeId))
+              }
+              onChanged={refreshSessions}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center p-5">
+              <Text className="text-sm text-zinc-400 dark:text-zinc-500">
+                {t('sessions.noSessionsFound')}
+              </Text>
+            </View>
+          )}
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View
+        className={`flex-1 ${split === 'row' ? 'border-l' : 'border-t'} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
+        {list}
+      </View>
+    </View>
   );
 }

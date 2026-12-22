@@ -15,6 +15,7 @@ type Props = {
   locale: string;
   isDark: boolean;
   distanceMeters?: number | null;
+  isSelected?: boolean;
   onPress: (trackId: string) => void;
   onToggleFavorite: (trackId: string) => void;
 };
@@ -38,6 +39,7 @@ function CircuitCard({
   locale,
   isDark,
   distanceMeters,
+  isSelected = false,
   onPress,
   onToggleFavorite,
 }: Props) {
@@ -45,7 +47,13 @@ function CircuitCard({
   const localized = localizeTrack(circuit, locale);
 
   return (
-    <View className="w-full rounded-3xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10">
+    <View
+      className={`w-full rounded-3xl bg-zinc-100 dark:bg-white/5 border ${
+        isSelected
+          ? "border-sky-500"
+          : "border-zinc-200 dark:border-white/10"
+      }`}
+    >
       {/* All visual content lives inside the navigation pressable, so screen
           readers announce the card as one button with its full text. The
           favorite star is its sibling, absolutely positioned into its visual

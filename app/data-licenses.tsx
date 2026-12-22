@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useT } from '@/hooks/useT';
 import { useHeaderGradient } from '@/hooks/useHeaderGradient';
 import { useMenu } from '@/contexts/MenuContext';
@@ -19,7 +20,7 @@ export default function DataLicencesScreen() {
   return (
     <View className="flex-1 overflow-hidden bg-zinc-50 dark:bg-zinc-900">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
@@ -27,7 +28,7 @@ export default function DataLicencesScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 22,
           }}
         >

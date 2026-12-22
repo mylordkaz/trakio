@@ -1,6 +1,7 @@
 export default {
   common: {
     back: '戻る',
+    openMenu: 'メニューを開く',
     cancel: 'キャンセル',
     save: '保存',
     delete: '削除',

@@ -4,7 +4,12 @@ import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, cancelAnimation } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
+import { useSideColumn } from '@/hooks/useSideColumn';
+import { leadingPaneInsets, trailingPaneInsets, useSplitLayout } from '@/hooks/useSplitLayout';
+import TrackMapPane from '@/components/circuits/TrackMapPane';
+import { SideColumn, SideColumnButton } from '@/components/SideColumn';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Battery from 'expo-battery';
@@ -73,7 +78,13 @@ export default function PreSessionScreen() {
   const router = useRouter();
   const { trackId } = useLocalSearchParams<{ trackId?: string }>();
   const db = useSQLiteContext();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the map pane the screen keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const [circuits, setCircuits] = useState<TrackListItem[]>([]);
   const [selectedCircuit, setSelectedCircuit] = useState<TrackListItem | null>(null);
   const [showCircuitPicker, setShowCircuitPicker] = useState(false);
@@ -114,10 +125,8 @@ export default function PreSessionScreen() {
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value }));
 
   useEffect(() => {
-    pulseOpacity.value = withRepeat(
-      withTiming(0.3, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true
+    pulseOpacity.set(
+      withRepeat(withTiming(0.3, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
     );
   }, [pulseOpacity]);
 
@@ -189,6 +198,8 @@ export default function PreSessionScreen() {
 
     const match = circuits.find((c) => c.id === trackId);
     if (match) {
+      // The param is a one-shot command from the circuit screen, not derived state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedCircuit(match);
       setHasManualTrackSelection(true);
     }
@@ -599,22 +610,20 @@ export default function PreSessionScreen() {
 
   useEffect(() => {
     if (isSessionReady) {
-      badgeOpacity.value = 1;
-      badgeOpacity.value = withRepeat(
-        withTiming(0.5, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
-        -1,
-        true
+      badgeOpacity.set(1);
+      badgeOpacity.set(
+        withRepeat(withTiming(0.5, { duration: 1200, easing: Easing.inOut(Easing.ease) }), -1, true)
       );
     } else {
       cancelAnimation(badgeOpacity);
-      badgeOpacity.value = withTiming(0.5, { duration: 300 });
+      badgeOpacity.set(withTiming(0.5, { duration: 300 }));
     }
   }, [isSessionReady, badgeOpacity]);
 
-  return (
+  const content = (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
@@ -622,16 +631,18 @@ export default function PreSessionScreen() {
           locations={[0, 0.5, 1]}
           style={{
             paddingTop: insets.top + 20,
-            paddingHorizontal: 20,
+            ...bleedSides(insets, 20),
             paddingBottom: 16,
           }}
         >
           {/* Header */}
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center gap-3">
-              <Pressable onPress={openMenu} hitSlop={8}>
-                <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
-              </Pressable>
+              {!sideColumn && (
+                <Pressable onPress={openMenu} hitSlop={8}>
+                  <Ionicons name="menu" size={22} color={isDark ? '#a1a1aa' : '#71717a'} />
+                </Pressable>
+              )}
               <Text className="text-xs text-zinc-500 dark:text-zinc-400">{t('preSession.title')}</Text>
             </View>
             <Animated.View style={badgeStyle} className="flex-row items-center gap-2 rounded-full bg-emerald-500/15 dark:bg-emerald-500/30 px-3 py-1.5 border border-emerald-600/30 dark:border-emerald-400/40">
@@ -873,6 +884,35 @@ export default function PreSessionScreen() {
           router.push('/pro');
         }}
       />
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t('common.openMenu')}>
+            <Ionicons name="menu" size={22} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+          </SideColumnButton>
+        </SideColumn>
+      )}
+    </View>
+  );
+
+  if (!isWide) {
+    return content;
+  }
+
+  return (
+    <View
+      className={`flex-1 ${split === 'row' ? 'flex-row' : 'flex-col'} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
+        <View className="flex-1">
+          <TrackMapPane key={selectedCircuit?.id ?? ''} trackId={selectedCircuit?.id ?? null} />
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View
+        className={`flex-1 ${split === 'row' ? 'border-l' : 'border-t'} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
+        {content}
+      </View>
     </View>
   );
 }

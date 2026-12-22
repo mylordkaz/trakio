@@ -145,7 +145,7 @@ export default function PortraitDashboard(props: Props) {
         locations={[0, 0.5, 1]}
         style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 260 }}
       />
-      <View className="flex-1" style={{ paddingTop: insets.top + 12, paddingHorizontal: H_PADDING, paddingBottom: 12, gap: 12 }}>
+      <View className="flex-1" style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + H_PADDING, paddingRight: insets.right + H_PADDING, paddingBottom: 12, gap: 12 }}>
         {/* Header */}
         <View className="flex-row items-start justify-between">
           <View className="flex-1 mr-3">

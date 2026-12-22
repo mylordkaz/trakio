@@ -7,13 +7,4 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
-  {
-    // Compiler rules misfire on reanimated shared values and hooks that return refs.
-    rules: {
-      'react-hooks/immutability': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-    },
-  },
 ]);

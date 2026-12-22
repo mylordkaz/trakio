@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useT } from '@/hooks/useT';
@@ -37,13 +38,13 @@ export default function LegalDocumentScreen({
   return (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         showsVerticalScrollIndicator={false}
       >
         <LinearGradient
           colors={gradientColors}
           locations={[0, 0.5, 1]}
-          style={{ paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 22 }}
+          style={{ paddingTop: insets.top + 20, ...bleedSides(insets, 20), paddingBottom: 22 }}
         >
           <View className="flex-row items-center mb-5">
             <Pressable onPress={() => router.back()} hitSlop={12}>

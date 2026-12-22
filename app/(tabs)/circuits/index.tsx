@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,10 +7,26 @@ import {
   TextInput,
   Pressable,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { bleedSides, sideInsets } from "@/utils/safeAreaLayout";
+import { useSideColumn } from "@/hooks/useSideColumn";
+import {
+  leadingPaneInsets,
+  trailingPaneInsets,
+  useSplitLayout,
+} from "@/hooks/useSplitLayout";
+import { SideColumn, SideColumnButton } from "@/components/SideColumn";
 import { LinearGradient } from "expo-linear-gradient";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import * as Location from "expo-location";
 import { useT, type TranslateFn } from "@/hooks/useT";
@@ -24,6 +40,7 @@ import { useMenu } from "@/contexts/MenuContext";
 import { localizeTrack } from "@/utils/track-localization";
 import CircuitCard from "@/components/circuits/CircuitCard";
 import CircuitRequestModal from "@/components/circuits/CircuitRequestModal";
+import CircuitDetail from "@/components/circuits/CircuitDetail";
 
 type ListMode = "all" | "favorites" | "recent" | "nearby";
 
@@ -50,10 +67,32 @@ function countryName(code: string, t: TranslateFn): string {
 
 export default function CircuitsScreen() {
   const t = useT();
-  const insets = useSafeAreaInsets();
+  const windowInsets = useSafeAreaInsets();
+  const sideColumn = useSideColumn();
+  const split = useSplitLayout();
+  const isWide = split !== null;
+  // Beside the detail pane the list keeps only the insets it does not share
+  // with it.
+  const insets = split ? trailingPaneInsets(windowInsets, split) : windowInsets;
   const router = useRouter();
+  const isFocused = useIsFocused();
+  const { selectedId: selectedIdParam } = useLocalSearchParams<{
+    selectedId?: string;
+  }>();
   const db = useSQLiteContext();
   const [mode, setMode] = useState<ListMode>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedIdParam) return;
+
+    // The param is a one-shot command from the detail screen on unfold, not
+    // derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(selectedIdParam);
+    router.setParams({ selectedId: undefined });
+  }, [router, selectedIdParam]);
+
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [sortAscending, setSortAscending] = useState(true);
@@ -312,6 +351,32 @@ export default function CircuitsScreen() {
     sortAscending,
   ]);
 
+  // A selection that the current filter no longer lists falls back to the
+  // first listed circuit, so the detail pane always shows something listed.
+  const activeId =
+    selectedId !== null &&
+    visibleCircuits.some((circuit) => circuit.id === selectedId)
+      ? selectedId
+      : (visibleCircuits[0]?.id ?? null);
+  const activeCircuit =
+    activeId !== null
+      ? (visibleCircuits.find((circuit) => circuit.id === activeId) ?? null)
+      : null;
+
+  // Folding takes the pane away; once the user chose a circuit, whatever the
+  // pane shows stays open as a pushed screen instead of vanishing.
+  const wasSplitRef = useRef(isWide);
+  useEffect(() => {
+    const wasSplit = wasSplitRef.current;
+    wasSplitRef.current = isWide;
+    if (wasSplit && !isWide && isFocused && selectedId !== null && activeId !== null) {
+      router.push({
+        pathname: "/(tabs)/circuits/detail",
+        params: { id: activeId },
+      });
+    }
+  }, [isWide, isFocused, selectedId, activeId, router]);
+
   const loadError = mode === "recent" ? recentError : circuitsError;
   const isEmpty = !isLoading && !loadError && visibleCircuits.length === 0;
 
@@ -340,12 +405,17 @@ export default function CircuitsScreen() {
 
   const handlePressTrack = useCallback(
     (trackId: string) => {
+      if (isWide) {
+        setSelectedId(trackId);
+        return;
+      }
+
       router.push({
         pathname: "/(tabs)/circuits/detail",
         params: { id: trackId },
       });
     },
-    [router],
+    [isWide, router],
   );
 
   function openCircuitRequest(circuitName = "") {
@@ -371,20 +441,22 @@ export default function CircuitsScreen() {
       locations={[0, 0.5, 1]}
       style={{
         paddingTop: insets.top + 20,
-        paddingHorizontal: 20,
+        ...bleedSides(insets, 20),
         paddingBottom: 16,
         marginBottom: 16,
       }}
     >
       <View className="flex-row items-center justify-between mb-4">
         <View className="flex-row items-center gap-3">
-          <Pressable onPress={openMenu} hitSlop={8}>
-            <Ionicons
-              name="menu"
-              size={22}
-              color={isDark ? "#a1a1aa" : "#71717a"}
-            />
-          </Pressable>
+          {!sideColumn && (
+            <Pressable onPress={openMenu} hitSlop={8}>
+              <Ionicons
+                name="menu"
+                size={22}
+                color={isDark ? "#a1a1aa" : "#71717a"}
+              />
+            </Pressable>
+          )}
           <Text className="text-xs text-zinc-500 dark:text-zinc-400">
             {t("circuits.header")}
           </Text>
@@ -569,13 +641,13 @@ export default function CircuitsScreen() {
     </LinearGradient>
   );
 
-  return (
-    <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+  const list = (
+    <>
       <FlatList
         data={visibleCircuits}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, ...sideInsets(insets) }}
         ListHeaderComponent={listHeader}
         renderItem={({ item }) => (
           <View className="px-5 pb-3">
@@ -583,6 +655,7 @@ export default function CircuitsScreen() {
               circuit={item}
               locale={locale}
               isDark={isDark}
+              isSelected={isWide && item.id === activeId}
               distanceMeters={
                 mode === "nearby" ? (distances?.get(item.id) ?? null) : null
               }
@@ -643,6 +716,60 @@ export default function CircuitsScreen() {
         initialCircuitName={requestCircuitName}
         onClose={() => setIsRequestOpen(false)}
       />
+      {sideColumn && (
+        <SideColumn column={sideColumn}>
+          <SideColumnButton onPress={openMenu} accessibilityLabel={t("common.openMenu")}>
+            <Ionicons
+              name="menu"
+              size={22}
+              color={isDark ? "#e4e4e7" : "#3f3f46"}
+            />
+          </SideColumnButton>
+        </SideColumn>
+      )}
+    </>
+  );
+
+  if (!isWide) {
+    return (
+      <View className="flex-1 bg-zinc-50 dark:bg-zinc-900 overflow-hidden">
+        {list}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      className={`flex-1 ${split === "row" ? "flex-row" : "flex-col"} bg-zinc-50 dark:bg-zinc-900 overflow-hidden`}
+    >
+      <SafeAreaInsetsContext.Provider value={leadingPaneInsets(windowInsets, split)}>
+        <View className="flex-1">
+          {activeId !== null ? (
+            // Keyed so every circuit starts from a fresh detail: loading
+            // state and note drafts must not carry over from the previous one.
+            <CircuitDetail
+              key={activeId}
+              id={activeId}
+              favorite={{
+                isFavorite: activeCircuit?.isFavorite ?? false,
+                onToggle: () => handleToggleFavorite(activeId),
+              }}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center p-5">
+              <Text className="text-sm text-zinc-400 dark:text-zinc-500">
+                {t("circuits.trackMap")}
+              </Text>
+            </View>
+          )}
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {/* Equal halves put the divider on the hinge of an unfolded display. */}
+      <View
+        className={`flex-1 ${split === "row" ? "border-l" : "border-t"} border-zinc-200 dark:border-white/10 overflow-hidden`}
+      >
+        {list}
+      </View>
     </View>
   );
 }

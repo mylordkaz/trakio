@@ -23,12 +23,11 @@ export default function LapClock({ fontSize, tone = 'dark', waitingLabel, starte
 
   useEffect(() => {
     if (startedWallClockMs === null) {
-      pulse.value = withRepeat(withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true);
+      pulse.set(withRepeat(withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true));
       return () => cancelAnimation(pulse);
     }
     cancelAnimation(pulse);
-    pulse.value = 1;
-    setNowMs(Date.now());
+    pulse.set(1);
     const id = setInterval(() => setNowMs(Date.now()), TICK_MS);
     return () => clearInterval(id);
   }, [startedWallClockMs, pulse]);

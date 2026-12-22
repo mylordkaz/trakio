@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { bleedSides, sideInsets } from '@/utils/safeAreaLayout';
 import { useT } from '@/hooks/useT';
 import { useEntitlements } from '@/contexts/EntitlementContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
@@ -24,7 +25,7 @@ export default function ProScreen() {
   const gradientColors = useHeaderGradient('violet');
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const [selectedPlan, setSelectedPlan] = useState<PlanChoice>('annual');
+  const [selectedPlanChoice, setSelectedPlan] = useState<PlanChoice>('annual');
   const storeActionInFlightRef = useRef(false);
   const {
     accessStatus,
@@ -41,12 +42,7 @@ export default function ProScreen() {
     manageSubscription,
   } = useEntitlements();
   const hasResolvedPro = accessStatus === 'resolved_pro' || accessStatus === 'offline_grace';
-
-  useEffect(() => {
-    if (!annualProduct && lifetimeProduct) {
-      setSelectedPlan('lifetime');
-    }
-  }, [annualProduct, lifetimeProduct]);
+  const selectedPlan: PlanChoice = !annualProduct && lifetimeProduct ? 'lifetime' : selectedPlanChoice;
 
   async function handlePurchase() {
     if (storeActionInFlightRef.current) {
@@ -111,12 +107,12 @@ export default function ProScreen() {
   return (
     <View className="flex-1 bg-zinc-50 dark:bg-zinc-900">
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 20 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 20, ...sideInsets(insets) }}
       >
         <LinearGradient
           colors={gradientColors}
           locations={[0, 0.55, 1]}
-          style={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 24 }}
+          style={{ paddingTop: insets.top + 16, ...bleedSides(insets, 20), paddingBottom: 24 }}
         >
           <Pressable className="mb-5 h-9 w-9 items-center justify-center" onPress={() => router.back()}>
             <Ionicons name="chevron-back" size={24} color={isDark ? '#d4d4d8' : '#3f3f46'} />

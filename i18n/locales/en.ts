@@ -1,6 +1,7 @@
 export default {
   common: {
     back: 'Back',
+    openMenu: 'Open menu',
     cancel: 'Cancel',
     save: 'Save',
     delete: 'Delete',
